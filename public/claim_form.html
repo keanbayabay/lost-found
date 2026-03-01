@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Submit Claim - Campus Lost & Found</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body onload="init()">
+  <header>
+    <a href="dashboard.html" style="text-decoration: none; color: var(--primary-color); font-size: 16px; font-weight: 600;">📍 Campus L&F</a>
+    <button class="logout-btn" onclick="logout()">Logout</button>
+  </header>
+
+  <div class="main-content" style="max-width: 700px; margin: 0 auto;">
+    <div class="form-section">
+      <h1 class="form-section-title">Claim an Item</h1>
+      <p class="form-section-desc">Submit your claim for an item you believe belongs to you. Provide proof of ownership.</p>
+
+      <form id="claimForm">
+        <div class="form-group">
+          <label>Report ID *</label>
+          <input type="number" name="report_id" required id="report_id" placeholder="Item report ID">
+          <small style="color: var(--text-muted); font-size: 12px; margin-top: 5px; display: block;">Found on the item listing page</small>
+        </div>
+
+        <div class="form-group">
+          <label>Proof of Ownership *</label>
+          <textarea name="proof" required placeholder="Describe your proof of ownership&#10;Examples:&#10;- Receipt number&#10;- Serial number match&#10;- Unique identifying features&#10;- Photo evidence&#10;- Contact information on item"></textarea>
+          <small style="color: var(--text-muted); font-size: 12px; margin-top: 5px; display: block;">Provide detailed proof to help admin verify your claim</small>
+        </div>
+
+        <div id="itemDetails" style="display: none; background: #f8f9fa; border: 1px solid var(--border-color); border-radius: 4px; padding: 15px; margin: 20px 0;">
+          <h3 style="font-size: 14px; margin-bottom: 10px;">Item Details</h3>
+          <div id="itemInfo" style="font-size: 13px; color: var(--text-dark);"></div>
+        </div>
+
+        <div style="display: flex; gap: 12px; margin-top: 30px;">
+          <button type="submit" class="btn-primary">Submit Claim</button>
+          <button type="button" onclick="window.location='verified.html'" class="btn-secondary" style="background: #d3d3d3; color: var(--text-dark); width: auto; flex: 1;">Cancel</button>
+        </div>
+      </form>
+
+      <div id="message" style="display:none; margin-top: 20px; padding: 12px; border-radius: 4px; font-size: 13px;"></div>
+    </div>
+  </div>
+
+  <script src="js/auth.js"></script>
+  <script>
+    function init() {
+      requireAuth();
+      
+      // Get report ID from URL
+      const params = new URLSearchParams(window.location.search);
+      const reportId = params.get('report_id');
+      if (reportId) {
+        document.getElementById('report_id').value = reportId;
+        document.getElementById('report_id').readOnly = true;
+        loadItemDetails(reportId);
+      }
+    }
+
+    async function loadItemDetails(reportId) {
+      try {
+        const res = await fetch(`/api/reports/verified?id=${reportId}`);
+        const items = await res.json();
+        const item = items.find(i => i.id == reportId);
+        
+        if (item) {
+          document.getElementById('itemInfo').innerHTML = `
+            <div style="margin-bottom: 8px;"><strong>${item.category}</strong> - ${item.type.toUpperCase()}</div>
+            <div style="margin-bottom: 8px;">📍 ${item.location}</div>
+            <div style="margin-bottom: 8px;">📅 ${new Date(item.created_at).toLocaleDateString()}</div>
+            <div style="color: var(--text-muted);">${item.description}</div>
+          `;
+          document.getElementById('itemDetails').style.display = 'block';
+        }
+      } catch (err) {
+        console.log('Could not load item details');
+      }
+    }
+
+    document.getElementById('claimForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const f = e.target;
+      const data = {
+        report_id: parseInt(f.report_id.value),
+        proof: f.proof.value
+      };
+
+      const resp = await authFetch('/api/claims', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+
+      const json = await resp.json();
+      const msg = document.getElementById('message');
+
+      if (resp.ok) {
+        msg.textContent = '✓ Claim submitted successfully! Your claim ID: ' + json.id + '. You can track it on the claims page.';
+        msg.style.background = '#d4edda';
+        msg.style.color = '#155724';
+        msg.style.display = 'block';
+        setTimeout(() => window.location = 'claim_status.html', 2500);
+      } else {
+        msg.textContent = '✗ ' + (json.error || 'Claim submission failed');
+        msg.style.background = '#f8d7da';
+        msg.style.color = '#721c24';
+        msg.style.display = 'block';
+      }
+    });
+  </script>
+</body>
+</html>

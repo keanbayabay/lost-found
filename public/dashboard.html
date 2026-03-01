@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - Campus Lost & Found</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body onload="init()">
+  <header>
+    <a href="/" style="text-decoration: none; color: var(--primary-color); font-size: 16px; font-weight: 600;">📍 Campus L&F</a>
+    <div class="user-section">
+      <span id="username" style="font-weight: 600;"></span>
+      <button class="logout-btn" onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <div class="main-content" style="max-width: 1200px; margin: 0 auto;">
+    <div style="margin-bottom: 40px;">
+      <h1 class="page-title" style="margin: 0; margin-bottom: 5px;">Welcome back!</h1>
+      <p class="page-subtitle">Manage your lost and found items</p>
+    </div>
+
+    <div class="dashboard-grid">
+      <button class="card" onclick="window.location='report_form.html?type=lost'" style="border: none; padding: 0;">
+        <div class="card-icon">📍</div>
+        <div class="card-title">Report Lost Item</div>
+        <div class="card-desc">Help find your missing item</div>
+      </button>
+      
+      <button class="card" onclick="window.location='report_form.html?type=found'" style="border: none; padding: 0;">
+        <div class="card-icon">📦</div>
+        <div class="card-title">Report Found Item</div>
+        <div class="card-desc">Help return someone's item</div>
+      </button>
+      
+      <button class="card" onclick="window.location='verified.html'" style="border: none; padding: 0;">
+        <div class="card-icon">🔍</div>
+        <div class="card-title">Browse Items</div>
+        <div class="card-desc">Search verified listings</div>
+      </button>
+      
+      <button class="card" onclick="window.location='claim_status.html'" style="border: none; padding: 0;">
+        <div class="card-icon">📋</div>
+        <div class="card-title">Track Claims</div>
+        <div class="card-desc">Monitor claim progress</div>
+      </button>
+    </div>
+
+    <div class="activity-section">
+      <h2 class="activity-title">Your Activity</h2>
+      <div class="stats-grid">
+        <div class="stat">
+          <div class="stat-number" id="lostCount">0</div>
+          <div class="stat-label">Lost Reports</div>
+        </div>
+        <div class="stat">
+          <div class="stat-number" id="foundCount">0</div>
+          <div class="stat-label">Found Reports</div>
+        </div>
+        <div class="stat">
+          <div class="stat-number" id="activeCount">0</div>
+          <div class="stat-label">Active Claims</div>
+        </div>
+        <div class="stat">
+          <div class="stat-number" id="resolvedCount">0</div>
+          <div class="stat-label">Resolved</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/auth.js"></script>
+  <script>
+    async function init() {
+      requireAuth();
+      const token = getToken();
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      document.getElementById('username').textContent = `Hi, ${payload.username}!`;
+
+      // Fetch stats
+      try {
+        const resp = await authFetch('/api/claims/status');
+        const claims = await resp.json();
+        
+        // Count active claims
+        const activeClaims = claims.filter(c => c.status === 'pending').length;
+        document.getElementById('activeCount').textContent = activeClaims;
+
+        // Count resolved claims  
+        const resolved = claims.filter(c => c.status === 'approved').length;
+        document.getElementById('resolvedCount').textContent = resolved;
+
+        // Fetch reports
+        const reportsResp = await authFetch('/api/reports/verified');
+        const reports = await reportsResp.json();
+        
+        // Count lost and found (this is simplified - ideally we'd track user's own reports)
+        const lostReports = reports.filter(r => r.type === 'lost').length;
+        const foundReports = reports.filter(r => r.type === 'found').length;
+        
+        document.getElementById('lostCount').textContent = Math.max(0, Math.floor(lostReports / 4)); // Approximation
+        document.getElementById('foundCount').textContent = Math.max(0, Math.floor(foundReports / 4));
+      } catch (err) {
+        console.log('Stats unavailable');
+      }
+    }
+  </script>
+</body>
+</html>

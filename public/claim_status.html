@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Track Claims - Campus Lost & Found</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body onload="init()">
+  <header>
+    <a href="dashboard.html" style="text-decoration: none; color: var(--primary-color); font-size: 16px; font-weight: 600;">📍 Campus L&F</a>
+    <button class="logout-btn" onclick="logout()">Logout</button>
+  </header>
+
+  <div class="main-content" style="max-width: 1000px; margin: 0 auto;">
+    <h1 class="page-title">Your Claim Requests</h1>
+    <p class="page-subtitle">Track the status of all claims you've submitted</p>
+
+    <div id="claims" class="item-list"></div>
+    
+    <div id="empty" class="empty-state" style="display:none;">
+      <h3>No claims submitted yet</h3>
+      <p style="margin-bottom: 20px;">Visit the verified listings to find and claim an item</p>
+      <button onclick="window.location='verified.html'" class="btn-primary" style="max-width: 200px; margin: 0 auto; display: block;">Browse Items</button>
+    </div>
+  </div>
+
+  <script src="js/auth.js"></script>
+  <script>
+    async function init() {
+      requireAuth();
+      const res = await authFetch('/api/claims/status');
+      const data = await res.json();
+      const container = document.getElementById('claims');
+      
+      if(data.length === 0) {
+        document.getElementById('empty').style.display = 'block';
+        return;
+      }
+
+      data.forEach(c => {
+        const div = document.createElement('div');
+        div.className = 'claim-item';
+        
+        let badgeClass = 'badge-pending';
+        let statusText = 'Pending Review';
+        if (c.status === 'approved') {
+          badgeClass = 'badge-approved';
+          statusText = 'Approved';
+          div.style.borderLeftColor = 'var(--success-color)';
+        } else if (c.status === 'rejected') {
+          badgeClass = 'badge-rejected';
+          statusText = 'Rejected';
+          div.style.borderLeftColor = 'var(--danger-color)';
+        }
+
+        div.innerHTML = `
+          <div class="claim-header">
+            <div class="claim-title">Claim #${c.id} - Report #${c.report_id}</div>
+            <span class="badge ${badgeClass}">${statusText}</span>
+          </div>
+          
+          <div class="claim-details">
+            <div class="detail-field">
+              <div class="detail-field-label">Claim ID</div>
+              <div class="detail-field-value">#${c.id}</div>
+            </div>
+            <div class="detail-field">
+              <div class="detail-field-label">Report ID</div>
+              <div class="detail-field-value">#${c.report_id}</div>
+            </div>
+            <div class="detail-field">
+              <div class="detail-field-label">Status</div>
+              <div class="detail-field-value">${statusText}</div>
+            </div>
+            <div class="detail-field">
+              <div class="detail-field-label">Submitted</div>
+              <div class="detail-field-value">${new Date(c.created_at).toLocaleDateString()}</div>
+            </div>
+          </div>
+          
+          <div class="activity-timeline">
+            <strong style="color: var(--text-dark);">Proof of Ownership:</strong>
+            <div style="margin-top: 8px; color: var(--text-dark);">${c.proof}</div>
+          </div>
+        `;
+        
+        container.appendChild(div);
+      });
+    }
+  </script>
+</body>
+</html>

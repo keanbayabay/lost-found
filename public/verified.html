@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Browse Items - Campus Lost & Found</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body onload="init()">
+  <header>
+    <a href="dashboard.html" style="text-decoration: none; color: var(--primary-color); font-size: 16px; font-weight: 600;">📍 Campus L&F</a>
+    <button class="logout-btn" onclick="logout()">Logout</button>
+  </header>
+
+  <div class="main-content" style="max-width: 1400px; margin: 0 auto;">
+    <h1 class="page-title">Browse Verified Items</h1>
+    <p class="page-subtitle">Search for lost or found items in our community</p>
+    
+    <div class="search-section">
+      <input type="text" id="search" placeholder="🔍 Search items..." style="flex: 1.5;">
+      <select id="category" style="flex: 1;">
+        <option value="">All Categories</option>
+        <option value="Electronics">Electronics</option>
+        <option value="Jewelry">Jewelry</option>
+        <option value="Clothing">Clothing</option>
+        <option value="Wallet">Wallet/Purse</option>
+        <option value="Keys">Keys</option>
+        <option value="Other">Other</option>
+      </select>
+      <input type="text" id="location" placeholder="Location..." style="flex: 1;">
+      <button onclick="load()" class="btn-filter" style="width: auto; background: var(--primary-color); color: white; border-color: var(--primary-color);">Search</button>
+    </div>
+
+    <div id="list" class="item-grid"></div>
+    
+    <div id="empty" class="empty-state" style="display:none;">
+      <h3>No items found</h3>
+      <p>Try adjusting your search filters or browse all listings</p>
+    </div>
+  </div>
+
+  <script src="js/auth.js"></script>
+  <script>
+    function init() {
+      requireAuth();
+      load();
+    }
+
+    async function load() {
+      const q = document.getElementById('search').value;
+      const cat = document.getElementById('category').value;
+      const loc = document.getElementById('location').value;
+      let params = [];
+      if(q) params.push('search='+encodeURIComponent(q));
+      if(cat) params.push('category='+encodeURIComponent(cat));
+      if(loc) params.push('location='+encodeURIComponent(loc));
+      const url = '/api/reports/verified' + (params.length? '?'+params.join('&'):'');
+      
+      const res = await fetch(url);
+      const data = await res.json();
+      const list = document.getElementById('list');
+      list.innerHTML = '';
+      
+      if(data.length === 0) {
+        document.getElementById('empty').style.display = 'block';
+        return;
+      }
+      
+      document.getElementById('empty').style.display = 'none';
+      
+      data.forEach(r => {
+        const card = document.createElement('div');
+        card.className = 'item-grid-card';
+        card.innerHTML = `
+          <div class="item-grid-icon">${r.type === 'lost' ? '📍' : '📦'}</div>
+          <div class="item-grid-name">${r.category || 'Item'}</div>
+          <div class="item-grid-info" style="margin-bottom: 8px;">${r.location}</div>
+          <div class="item-grid-info" style="color: var(--text-muted); font-size: 11px;">${new Date(r.created_at).toLocaleDateString()}</div>
+          <button class="item-grid-btn" onclick="window.location='claim_form.html?report_id=${r.id}'">Claim</button>
+        `;
+        list.appendChild(card);
+      });
+    }
+  </script>
+</body>
+</html>

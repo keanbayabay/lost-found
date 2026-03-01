@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard - Campus Lost & Found</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body onload="init()">
+  <header>
+    <a href="/" style="text-decoration: none; color: var(--primary-color); font-size: 16px; font-weight: 600;">📍 Campus L&F</a>
+    <div class="user-section">
+      <span style="font-weight: 600;">👤 Administrator</span>
+      <button class="logout-btn" onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <div class="main-content" style="max-width: 1200px; margin: 0 auto;">
+    <h1 class="page-title">Admin Dashboard</h1>
+    <p class="page-subtitle">Manage reports, claims, and system activity</p>
+    
+    <!-- STATS CARDS -->
+    <div class="admin-stats" id="statsContainer"></div>
+    
+    <!-- TABS -->
+    <div class="tabs" style="background: white; border-radius: 6px 6px 0 0;">
+      <button class="tab active" onclick="switchTab('reports')">📋 Pending Reports</button>
+      <button class="tab" onclick="switchTab('claims')">🔗 Pending Claims</button>
+      <button class="tab" onclick="switchTab('logs')">📊 Activity Logs</button>
+    </div>
+    
+    <!-- CONTENT -->
+    <div id="content" style="background: white; padding: 20px; border-radius: 0 0 6px 6px;"></div>
+  </div>
+  
+  <script src="js/auth.js"></script>
+  <script>
+    function init() {
+      requireAuth();
+      loadStats();
+      switchTab('reports');
+    }
+
+    async function loadStats() {
+      const container = document.getElementById('statsContainer');
+      container.innerHTML = `
+        <div class="stat-box">
+          <div class="stat-box-number" id="totalReports">0</div>
+          <div class="stat-box-label">Total Reports</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-box-number" id="pendingReports">0</div>
+          <div class="stat-box-label">Pending Reports</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-box-number" id="approvedReports">0</div>
+          <div class="stat-box-label">Approved</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-box-number" id="pendingClaims">0</div>
+          <div class="stat-box-label">Pending Claims</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-box-number" id="approvedClaims">0</div>
+          <div class="stat-box-label">Approved Claims</div>
+        </div>
+      `;
+
+      try {
+        const reportsRes = await authFetch('/api/admin/reports/pending');
+        const reports = await reportsRes.json() || [];
+        const allReportsRes = await authFetch('/api/reports/verified');
+        const allReports = await allReportsRes.json() || [];
+        const claimsRes = await authFetch('/api/admin/claims/pending');
+        const claims = await claimsRes.json() || [];
+        const allClaimsRes = await authFetch('/api/claims/status');
+        const allClaims = await allClaimsRes.json() || [];
+
+        document.getElementById('totalReports').textContent = allReports.length;
+        document.getElementById('pendingReports').textContent = reports.length;
+        document.getElementById('approvedReports').textContent = allReports.length - reports.length;
+        document.getElementById('pendingClaims').textContent = claims.length;
+        document.getElementById('approvedClaims').textContent = allClaims.filter(c => c.status === 'approved').length;
+      } catch (err) {
+        console.log('Error loading stats');
+      }
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+      event.target.classList.add('active');
+      if(tab === 'reports') loadReports();
+      else if(tab === 'claims') loadClaims();
+      else if(tab === 'logs') loadLogs();
+    }
+
+    async function loadReports() {
+      const res = await authFetch('/api/admin/reports/pending');
+      const data = await res.json() || [];
+      const c = document.getElementById('content');
+      
+      if(data.length === 0) {
+        c.innerHTML = '<div class="empty-state"><h3>No pending reports</h3><p>All reports have been reviewed</p></div>';
+        return;
+      }
+      
+      c.innerHTML = '<h3 style="margin-bottom: 20px;">Pending Reports (' + data.length + ')</h3>';
+      data.forEach(r => {
+        const div = document.createElement('div');
+        div.className = 'verification-card';
+        div.innerHTML = `
+          <div class="item-card-header">
+            <div>
+              <div class="item-card-title">#${r.id} - ${r.category}</div>
+              <div style="font-size: 12px; color: var(--text-muted); margin-top: 5px;">${r.type === 'lost' ? '📍' : '📦'} ${r.type.toUpperCase()}</div>
+            </div>
+            <span class="badge badge-pending">Pending</span>
+          </div>
+          <div style="margin: 15px 0; font-size: 13px; color: var(--text-muted); border-bottom: 1px solid var(--border-color); padding-bottom: 15px;">
+            <div><strong>Description:</strong> ${r.description}</div>
+            <div style="margin-top: 8px;"><strong>Location:</strong> ${r.location}</div>
+          </div>
+          <div style="display: flex; gap: 10px; margin-top: 15px;">
+            <button class="btn-success" onclick="approveReport(${r.id})" style="flex: 1; width: auto;">✓ Approve</button>
+            <button class="btn-danger" onclick="rejectReport(${r.id})" style="flex: 1; width: auto;">✗ Reject</button>
+          </div>
+        `;
+        c.appendChild(div);
+      });
+    }
+
+    async function approveReport(id) {
+      await authFetch(`/api/admin/reports/${id}/approve`, {method: 'POST'});
+      loadReports();
+      loadStats();
+    }
+
+    async function rejectReport(id) {
+      await authFetch(`/api/admin/reports/${id}/reject`, {method: 'POST'});
+      loadReports();
+      loadStats();
+    }
+
+    async function loadClaims() {
+      const res = await authFetch('/api/admin/claims/pending');
+      const data = await res.json() || [];
+      const c = document.getElementById('content');
+      
+      if(data.length === 0) {
+        c.innerHTML = '<div class="empty-state"><h3>No pending claims</h3><p>All claims have been reviewed</p></div>';
+        return;
+      }
+      
+      c.innerHTML = '<h3 style="margin-bottom: 20px;">Pending Claims (' + data.length + ')</h3>';
+      data.forEach(cl => {
+        const div = document.createElement('div');
+        div.className = 'claim-item';
+        div.innerHTML = `
+          <div class="claim-header">
+            <div class="claim-title">Claim #${cl.id} - Report #${cl.report_id}</div>
+            <span class="badge badge-pending">Pending</span>
+          </div>
+          <div class="claim-details">
+            <div class="detail-field">
+              <div class="detail-field-label">Claimant ID</div>
+              <div class="detail-field-value">#${cl.user_id}</div>
+            </div>
+            <div class="detail-field">
+              <div class="detail-field-label">Report ID</div>
+              <div class="detail-field-value">#${cl.report_id}</div>
+            </div>
+            <div class="detail-field">
+              <div class="detail-field-label">Status</div>
+              <div class="detail-field-value">Under Review</div>
+            </div>
+            <div class="detail-field">
+              <div class="detail-field-label">Submitted</div>
+              <div class="detail-field-value">${new Date(cl.created_at).toLocaleDateString()}</div>
+            </div>
+          </div>
+          <div class="claim-modal">
+            <div class="modal-label">Proof Provided</div>
+            <div class="modal-value">${cl.proof}</div>
+            <div class="approval-buttons" style="margin-top: 20px;">
+              <button class="btn-success" onclick="approveClaim(${cl.id})">✓ Approve Claim</button>
+              <button class="btn-danger" onclick="rejectClaim(${cl.id})">✗ Reject Claim</button>
+            </div>
+          </div>
+        `;
+        c.appendChild(div);
+      });
+    }
+
+    async function approveClaim(id) {
+      await authFetch(`/api/admin/claims/${id}/approve`, {method: 'POST'});
+      loadClaims();
+      loadStats();
+    }
+
+    async function rejectClaim(id) {
+      await authFetch(`/api/admin/claims/${id}/reject`, {method: 'POST'});
+      loadClaims();
+      loadStats();
+    }
+
+    async function loadLogs() {
+      const res = await authFetch('/api/admin/logs');
+      const data = await res.json() || [];
+      const c = document.getElementById('content');
+      
+      if(data.length === 0) {
+        c.innerHTML = '<div class="empty-state"><h3>No activity logs</h3></div>';
+        return;
+      }
+      
+      c.innerHTML = '<h3 style="margin-bottom: 20px;">Activity Logs (' + data.length + ')</h3>';
+      const table = document.createElement('table');
+      table.style.width = '100%';
+      table.innerHTML = `
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Action</th>
+            <th>Admin ID</th>
+            <th>Date & Time</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      `;
+      
+      const tbody = table.querySelector('tbody');
+      data.forEach(l => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>#${l.id}</td>
+          <td>${l.action}</td>
+          <td>Admin #${l.admin_id}</td>
+          <td>${new Date(l.created_at).toLocaleString()}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+      
+      c.appendChild(table);
+    }
+  </script>
+</body>
+</html>
